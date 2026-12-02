@@ -1,22 +1,25 @@
 # Copyright 2026 Benjamin Saiz
 # SPDX-License-Identifier: Apache-2.0
 
-# Weekly update pull requests; minor and patch bumps grouped per ecosystem. Security updates are
-# separate (repository setting "Dependabot security updates").
+# Weekly update pull requests. Go modules and actions: minor and patch bumps grouped, a major bump
+# comes alone, and new releases wait 7 days (cooldown). Docker: every update grouped. Security
+# updates are separate (repository setting "Dependabot security updates") and ignore the cooldown.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       gomod: { update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       actions: { update-types: [minor, patch] }
   - package-ecosystem: docker      # base image tags and digests of the Dockerfile
     directory: /
     schedule: { interval: weekly }
     groups:
-      docker: { update-types: [minor, patch] }
+      docker: { patterns: ["*"] }
