@@ -15,9 +15,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its previous run; every other run (main, tags) has its own
+# group, so no commit is left untested.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.ref) || format('ci-{0}', github.run_id) }}
+  cancel-in-progress: true
 
 env:
   NUT_REF: 1c4ab78c615a7b2b8231bdb023d553abd64b541d     # docs/nut-names.txt of catalog_gen.go
@@ -32,12 +34,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Licence headers
+        run: sh scripts/check-license-headers.sh
       - name: gofmt
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: go vet
         run: go vet ./...
       - name: go test
         run: go test -race ./...
+      - name: Comparison parser (separate module)
+        working-directory: scripts/compare/scrapecheck
+        run: go vet ./... && go build -o /dev/null .
+      - name: Known vulnerabilities
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+          cd scripts/compare/scrapecheck && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Catalogue regenerates identically
         run: |
           curl -fsSL -o "$RUNNER_TEMP/nut-names.txt" \
