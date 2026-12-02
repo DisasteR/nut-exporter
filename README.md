@@ -50,8 +50,8 @@ interfaces) by default; `/inventory` holds serials and descriptions, so restrict
 
 `ghcr.io/disaster/nut-exporter:<version>` (linux/amd64, linux/arm64), published for each release
 tag `vX.Y.Z` as `X.Y.Z` (immutable; also `sha-<commit>`), with an SBOM and build provenance; no
-`latest` or other moving tag. Distroless, runs as `nonroot` (65532), listens on `:9199`; publish
-the port on a private address only.
+`latest` or other moving tag. Static binary on `scratch`, runs as `nobody` (65534), listens on
+`:9199`; publish the port on a private address only.
 
 ```sh
 docker run -d --name nut-exporter -p 127.0.0.1:9199:9199 \
@@ -68,7 +68,7 @@ services:
     restart: unless-stopped
 ```
 
-The configuration file must be readable by UID 65532. Licence files of everything compiled in are
+The configuration file must be readable by UID 65534. Licence files of everything compiled in are
 under `/licenses`.
 
 ## Metrics

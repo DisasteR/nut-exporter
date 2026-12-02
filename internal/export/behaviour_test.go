@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -374,4 +375,10 @@ func TestEncodingGuardAndInventoryBase64(t *testing.T) {
 	if err != nil || string(dec) != raw {
 		t.Errorf("base64 round trip = %q, %v; want %q", dec, err, raw)
 	}
+}
+
+// Catches: nut_exporter_build_info without the revision, or with version and revision swapped.
+func TestBuildInfo(t *testing.T) {
+	e := newEnv(t, baseCfg(), named{name: "a", f: newFake(t, common("a"))})
+	expect(t, e.scrape(), k("nut_exporter_build_info", "version", "test", "revision", "0123456789ab", "goversion", runtime.Version()), 1)
 }

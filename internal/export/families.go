@@ -65,7 +65,7 @@ var (
 	fType        = &family{name: "nut_variable_type_info", help: "GET TYPE word of a variable; not a reliable type.", labels: []string{"variable", "type"}, scope: scopeUPS, budget: prioType}
 	fEnum        = &family{name: "nut_variable_enum_info", help: "Allowed value of a variable (LIST ENUM).", labels: []string{"variable", "value"}, scope: scopeUPS, budget: prioEnum}
 	fRange       = &family{name: "nut_variable_range_info", help: "Allowed range of a variable (LIST RANGE).", labels: []string{"variable", "min", "max"}, scope: scopeUPS, budget: prioRange}
-	fBuildInfo   = &family{name: "nut_exporter_build_info", help: "Exporter build.", labels: []string{"version", "goversion"}, scope: -1}
+	fBuildInfo   = &family{name: "nut_exporter_build_info", help: "Exporter version, source revision and Go version, value 1.", labels: []string{"version", "revision", "goversion"}, scope: -1}
 )
 
 // deviceLabels are the device.* names of the NUT catalogue that identify the hardware (not the

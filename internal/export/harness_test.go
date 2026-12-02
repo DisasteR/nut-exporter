@@ -273,7 +273,7 @@ func newEnv(t *testing.T, cfg config.Config, servers ...named) *env {
 		e.cols = append(e.cols, c)
 		cols = append(cols, c)
 	}
-	exp, err := export.New(cfg, cols, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	exp, err := export.New(cfg, cols, "test", "0123456789ab", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,2 +1,9 @@
-notes/
-*.test
+# Only what the build needs enters the context; .git, docs, notes and scripts stay out.
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!LICENSE
+!NOTICE
+!scripts/collect-licenses.sh

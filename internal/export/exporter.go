@@ -44,6 +44,7 @@ type Exporter struct {
 	collectors []Collector
 	proj       projector
 	version    string
+	revision   string
 	log        *slog.Logger
 
 	mu       sync.Mutex
@@ -52,13 +53,13 @@ type Exporter struct {
 }
 
 // New returns an exporter over the given collectors, one per configured server, in order.
-func New(cfg config.Config, collectors []Collector, version string, log *slog.Logger) (*Exporter, error) {
+func New(cfg config.Config, collectors []Collector, version, revision string, log *slog.Logger) (*Exporter, error) {
 	cls, err := classify.New(cfg.Classify.Numeric, cfg.Classify.Text)
 	if err != nil {
 		return nil, err
 	}
 	return &Exporter{
-		cfg: cfg, collectors: collectors, version: version, log: log, now: time.Now,
+		cfg: cfg, collectors: collectors, version: version, revision: revision, log: log, now: time.Now,
 		proj: projector{cfg: cfg, cls: cls, st: newState()},
 	}, nil
 }
@@ -108,9 +109,9 @@ func (e *Exporter) run(c *call) {
 
 // metricsCollector emits the samples of one result.
 type metricsCollector struct {
-	res     *Result
-	version string
-	log     *slog.Logger
+	res               *Result
+	version, revision string
+	log               *slog.Logger
 }
 
 func (m metricsCollector) Describe(ch chan<- *prometheus.Desc) {
@@ -135,7 +136,7 @@ func (m metricsCollector) Collect(ch chan<- prometheus.Metric) {
 			m.log.Error("dropped series", "family", s.f.name, "err", err)
 		}
 	}
-	if mt, err := prometheus.NewConstMetric(fBuildInfo.desc(), prometheus.GaugeValue, 1, m.version, runtime.Version()); err == nil {
+	if mt, err := prometheus.NewConstMetric(fBuildInfo.desc(), prometheus.GaugeValue, 1, m.version, m.revision, runtime.Version()); err == nil {
 		ch <- mt
 	}
 }
@@ -148,7 +149,7 @@ func (e *Exporter) ServeMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reg := prometheus.NewPedanticRegistry()
-	if err := reg.Register(metricsCollector{res: res, version: e.version, log: e.log}); err != nil {
+	if err := reg.Register(metricsCollector{res: res, version: e.version, revision: e.revision, log: e.log}); err != nil {
 		e.log.Error("register", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

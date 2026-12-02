@@ -196,7 +196,7 @@ Labels: `server` (configured name), `ups` (NUT name). Values in NUT units.
 | `nut_suppressed` | `family`, `reason` | per UPS: series not exported this scrape (§6) |
 | `nut_variable_parse_errors_total` | `variable` | counter |
 | `nut_collect_duration_seconds` | | per server |
-| `nut_exporter_build_info` | `version`, `goversion` | 1 |
+| `nut_exporter_build_info` | `version`, `revision`, `goversion` | 1 |
 
 Each family depends only on its own query: a failed `LIST VAR` removes variable-derived families
 (`nut_variable_*` from vars, `nut_ups_status`, `nut_device_info`) for that UPS and nothing else. Type, enum and
@@ -453,12 +453,12 @@ delays and errors. Each test states which wrong implementation it catches.
 
 ## 10. Packaging and deployment
 
-- Multi-stage build, static binary cross-compiled for linux/amd64 and linux/arm64, distroless
-  `nonroot` runtime; base images and actions pinned by digest/SHA (Dependabot bumps them). Default
-  listener `:9199`, the port nut_exporter uses (allocated to another exporter in the Prometheus
-  port list, where 9100-9999 are all taken), so scrape configurations keep working. Published
-  to `ghcr.io` only for a `vX.Y.Z` tag: image tags `X.Y.Z` and `sha-<commit>`,
-  no moving tag; changelog per tag.
+- Multi-stage build, static binary cross-compiled for linux/amd64 and linux/arm64, alone on
+  `scratch` as `nobody` (65534); base images and actions pinned by digest/SHA (Dependabot bumps
+  them). Default listener `:9199`, the port nut_exporter uses (allocated to another exporter in the
+  Prometheus port list, where 9100-9999 are all taken), so scrape configurations keep working.
+  Published to `ghcr.io` only for a `vX.Y.Z` tag: image tags `X.Y.Z` and `sha-<commit>`, no moving
+  tag; changelog per tag.
 
 ## 11. Open questions
 

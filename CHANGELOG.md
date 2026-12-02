@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may change metric
 names or configuration.
 
+## [Unreleased]
+
+### Added
+
+- `nut_exporter_build_info` has a `revision` label: the commit set at build time, else the one the
+  Go toolchain records (12 characters, `-dirty` for a modified tree). A binary built without a
+  version reports `devel-<revision>` instead of `dev` when the commit is known.
+
+### Changed
+
+- The image is the static binary alone on `scratch` (was distroless) and runs as `nobody`
+  (65534, was `nonroot` 65532): a configuration file readable only by UID or GID 65532 must be
+  made readable by 65534. Labels `org.opencontainers.image.*` (title, description, source,
+  licenses, version, revision) are set in the image itself.
+
 ## [0.3.0] - 2026-11-25
 
 ### Changed

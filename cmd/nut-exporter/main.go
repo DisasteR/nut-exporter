@@ -14,17 +14,20 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
+	"github.com/DisasteR/nut-exporter/internal/buildinfo"
 	"github.com/DisasteR/nut-exporter/internal/collect"
 	"github.com/DisasteR/nut-exporter/internal/config"
 	"github.com/DisasteR/nut-exporter/internal/export"
 	"github.com/DisasteR/nut-exporter/internal/nut"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
+// version and revision are set at build time (-ldflags "-X main.version=0.4.0 -X
+// main.revision=<commit>"); otherwise buildinfo.Resolve derives them from the build information.
+var version, revision string
 
 func main() {
 	if err := run(); err != nil {
@@ -34,6 +37,8 @@ func main() {
 }
 
 func run() error {
+	bi, _ := debug.ReadBuildInfo()
+	version, revision = buildinfo.Resolve(version, revision, bi)
 	var (
 		file    = flag.String("config", "", "YAML configuration file (docs/design.md §7)")
 		server  = flag.String("nut.server", "", "upsd address host:port, when no configuration file is given")
@@ -77,7 +82,7 @@ func run() error {
 		go sc.Run(ctx)
 		cols = append(cols, sc)
 	}
-	exp, err := export.New(cfg, cols, version, log)
+	exp, err := export.New(cfg, cols, version, revision, log)
 	if err != nil {
 		return err
 	}
