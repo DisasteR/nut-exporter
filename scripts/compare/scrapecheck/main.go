@@ -23,8 +23,12 @@ func check(path, contentType string) error {
 	if err != nil {
 		return err
 	}
-	p, err := textparse.New(b, contentType, false, labels.NewSymbolTable())
-	if err != nil {
+	// Options of a default scrape configuration: no fallback_scrape_protocol, native histograms
+	// not scraped. As in the scrape loop, only a missing parser rejects the content type.
+	p, err := textparse.New(b, contentType, labels.NewSymbolTable(), textparse.ParserOptions{
+		IgnoreNativeHistograms: true,
+	})
+	if p == nil {
 		return err
 	}
 	for {

@@ -7,7 +7,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directory: /
+    directories: [/, /scripts/compare/scrapecheck]   # the comparison parser is a separate module
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     groups:

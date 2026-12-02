@@ -34,8 +34,8 @@ with these settings:
   `max_series` and the scrape timeout raised; scraped once the background metadata is complete.
 
 Prometheus endpoints are fetched with the `Accept` header of a Prometheus scrape and checked with
-the Prometheus scrape parser (`model/textparse` of Prometheus 2.55.1) for the content type they
-announce; a rejected exposition loses every value of that scrape.
+the Prometheus scrape parser (`model/textparse` of Prometheus 3.16.0, default scrape options) for
+the content type they announce; a rejected exposition loses every value of that scrape.
 
 `scripts/compare/analyze.py` then checks, for each of the 25321 non-empty values, whether it can be
 read back, following each tool's own naming rules (HON95 and go-nut tables are read from their
