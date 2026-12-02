@@ -23,7 +23,8 @@
 #            binaries per platform, licences, SHA256SUMS
 #   publish  tags <version> in PUB on the tested digest (idempotent)
 #   notes    release notes: changelog section and image digest
-#   tagged   the remote git tag still points to REV (just before the GitHub release)
+#   tagged   the remote git tag still points to REV, and no GitHub release exists (just before
+#            the copy to PUB and just before the GitHub release)
 set -eu
 step=${1:?usage: release.sh check|state|build|verify|publish|notes|tagged}
 : "${STAGE:?}" "${PUB:?}" "${TAG:?}" "${REV:?}"
@@ -58,6 +59,40 @@ platform_digest() {
 		die "no $3 manifest in $1@$2"
 }
 
+# no_release: fails when a GitHub release, draft included, exists for TAG, or when one of the
+# three sources does not answer. The REST releases list is served from a cache (over 9 min
+# behind after a release on 2026-12-02): the direct tag lookup (published releases only) and
+# the GraphQL list ordered by creation date (drafts included; up to date on 2026-12-02, while
+# the same list without an explicit order was behind too) complete it. One source seeing TAG
+# is enough; an error is never taken for an absence (no gh release view, which can turn a
+# server error into "release not found").
+no_release() {
+	if gh api "repos/{owner}/{repo}/releases/tags/$TAG" --jq .tag_name >/dev/null 2>"$OUT/release.err"; then
+		die "GitHub release $TAG already exists"
+	fi
+	grep -q '(HTTP 404)' "$OUT/release.err" ||
+		die "cannot read GitHub release $TAG: $(cat "$OUT/release.err")"
+	repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner) || die "cannot read the GitHub repository"
+	# shellcheck disable=SC2016 # GraphQL variables, not shell ones
+	gql=$(gh api graphql --paginate -f owner="${repo%%/*}" -f name="${repo#*/}" -f query='
+query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    releases(first: 100, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}) {
+      nodes { tagName isDraft }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}' --jq ".data.repository.releases.nodes[] | select(.tagName == \"$TAG\") | .isDraft") ||
+		die "cannot list GitHub releases (GraphQL)"
+	rest=$(gh api --paginate 'repos/{owner}/{repo}/releases' --jq ".[] | select(.tag_name == \"$TAG\") | .draft") ||
+		die "cannot list GitHub releases"
+	case "$gql $rest" in
+	*true*) die "a draft GitHub release $TAG exists (interrupted upload): delete it, then rerun" ;;
+	*false*) die "GitHub release $TAG already exists" ;;
+	esac
+	[ -z "$gql$rest" ] || die "unexpected answer about GitHub release $TAG: $gql $rest"
+}
+
 # revision REPO DIGEST: org.opencontainers.image.revision label of a platform manifest.
 revision() {
 	docker pull -q "$1@$2" >/dev/null || die "cannot pull $1@$2"
@@ -73,12 +108,7 @@ check)
 	[ "$tagrev" = "$REV" ] || die "tag $TAG points to $tagrev, not $REV"
 	git merge-base --is-ancestor "$REV" origin/main || die "$REV is not on main"
 	grep -q "^## \[$V\] - " CHANGELOG.md || die "no CHANGELOG.md entry ## [$V]"
-	# The releases list includes drafts; any HTTP error fails the command (gh release view can
-	# turn a server error into "release not found").
-	draft=$(gh api --paginate 'repos/{owner}/{repo}/releases' --jq ".[] | select(.tag_name == \"$TAG\") | .draft") ||
-		die "cannot list GitHub releases"
-	[ "$draft" = true ] && die "a draft GitHub release $TAG exists (interrupted upload): delete it, then rerun"
-	[ -z "$draft" ] || die "GitHub release $TAG already exists"
+	no_release
 	;;
 state)
 	rc=0
@@ -186,6 +216,7 @@ tagged)
 	remote=$(echo "$refs" | awk -v p="refs/tags/$TAG^{}" '$2 == p {print $1}')
 	[ -n "$remote" ] || remote=$(echo "$refs" | awk -v p="refs/tags/$TAG" '$2 == p {print $1}')
 	[ "$remote" = "$REV" ] || die "remote tag $TAG now points to $remote, not $REV"
+	no_release
 	;;
 *)
 	die "unknown step $step"
