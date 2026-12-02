@@ -14,6 +14,15 @@ names or configuration.
 
 ### Changed
 
+- A scraper that offers text format 1.0.0 (Prometheus 3 does) now gets `text/plain;
+  version=1.0.0` instead of `0.0.4`, with the same series and values (`prometheus/common` 0.74.0;
+  checked on 725 UPSes with the Prometheus 3.16 parser).
+- Releases run `.github/workflows/release.yml`: the image is built and smoke-tested (amd64, and
+  arm64 under emulation) in a registry inside the job, then only that digest is copied to
+  ghcr.io and tagged; the GitHub release carries the binaries (linux/amd64, linux/arm64),
+  the licence files and `SHA256SUMS`. A published version is never replaced.
+- No more `sha-<commit>` image tag: two versions on one commit would compete for it. The
+  release notes give the image digest.
 - The image is the static binary alone on `scratch` (was distroless) and runs as `nobody`
   (65534, was `nonroot` 65532): a configuration file readable only by UID or GID 65532 must be
   made readable by 65534. Labels `org.opencontainers.image.*` (title, description, source,

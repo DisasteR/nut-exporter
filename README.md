@@ -49,7 +49,7 @@ interfaces) by default; `/inventory` holds serials and descriptions, so restrict
 ### Container image
 
 `ghcr.io/disaster/nut-exporter:<version>` (linux/amd64, linux/arm64), published for each release
-tag `vX.Y.Z` as `X.Y.Z` (immutable; also `sha-<commit>`), with an SBOM and build provenance; no
+tag `vX.Y.Z` as `X.Y.Z` (immutable), with an SBOM and build provenance; no
 `latest` or other moving tag. Static binary on `scratch`, runs as `nobody` (65534), listens on
 `:9199`; publish the port on a private address only.
 
@@ -184,10 +184,15 @@ docker build --build-arg VERSION=<version> -t nut-exporter:<version> .
 ```
 
 CI (`.github/workflows/ci.yml`) runs on every push and pull request: gofmt, vet, `go test -race`,
-catalogue regeneration at the pinned NUT commit (must give `catalog_gen.go` unchanged), the
-nut-ddl corpus at a pinned commit, and an image smoke test; it pushes the image only for a
-`vX.Y.Z` tag. Dependabot (`.github/dependabot.yml`) proposes weekly updates of Go modules,
-actions and base images.
+catalogue regeneration at the pinned NUT commit (must give `catalog_gen.go` unchanged), the nut-ddl
+corpus at a pinned commit, govulncheck, and an image smoke test; it never publishes. A `vX.Y.Z` tag
+runs `.github/workflows/release.yml`: the same CI, then the image built and smoke-tested (amd64,
+arm64 under emulation) in a registry inside the job, only that digest copied to ghcr.io and tagged,
+and a GitHub release with the binaries (amd64, arm64), licences and `SHA256SUMS`; a published
+version is never replaced. Run by hand, that workflow rehearses every step without publishing. Never
+run `ci` by hand on a tag up to `v0.3.0`: its workflow then still published the image, and would
+overwrite it. Dependabot (`.github/dependabot.yml`) proposes weekly updates of Go modules, actions
+and base images.
 
 ## Licence
 

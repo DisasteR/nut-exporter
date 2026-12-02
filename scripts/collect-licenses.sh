@@ -7,7 +7,10 @@
 # vendored code (client_golang internal/github.com/golang/gddo). Fails when a module has none.
 set -eu
 pkg=$1 dest=$2
-go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}} {{.Dir}}' "$pkg" |
+# Captured first: a failure of go list must stop the script, not yield an empty list.
+deps=$(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}} {{.Dir}}' "$pkg")
+mods=$(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{end}}{{end}}' "$pkg")
+echo "$deps" |
 	while read -r mod root dir; do
 		[ -n "$dir" ] || continue
 		# Package directory up to its module root.
@@ -23,6 +26,8 @@ go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}
 			d=$(dirname "$d")
 		done
 	done
-for mod in $(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{end}}{{end}}' "$pkg" | sort -u); do
+# Assigned first: a failure of sort then stops the script (inside the for list it would not).
+mods=$(echo "$mods" | sort -u)
+for mod in $mods; do
 	ls "$dest/$mod" >/dev/null 2>&1 || { echo "no licence file for $mod" >&2; exit 1; }
 done

@@ -457,7 +457,7 @@ delays and errors. Each test states which wrong implementation it catches.
   `scratch` as `nobody` (65534); base images and actions pinned by digest/SHA (Dependabot bumps
   them). Default listener `:9199`, the port nut_exporter uses (allocated to another exporter in the
   Prometheus port list, where 9100-9999 are all taken), so scrape configurations keep working.
-  Published to `ghcr.io` only for a `vX.Y.Z` tag: image tags `X.Y.Z` and `sha-<commit>`, no moving
+  Published to `ghcr.io` only for a `vX.Y.Z` tag: image tag `X.Y.Z` only, no moving
   tag; changelog per tag.
 
 ## 11. Open questions

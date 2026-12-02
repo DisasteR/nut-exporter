@@ -1,0 +1,130 @@
+# Copyright 2026 Benjamin Saiz
+# SPDX-License-Identifier: Apache-2.0
+
+# Release on a version tag (vX.Y.Z) only, after the full CI on the tagged commit. The image is
+# built into a registry inside the job, tested and unpacked there, and only that digest is copied
+# to ghcr.io (scripts/release.sh). A published version is never replaced: if the image exists for
+# this commit (interrupted release), the release is completed; for another commit, refused.
+#
+# Run by hand (workflow_dispatch), the rehearse job runs the same steps with read-only
+# permissions and no token, ghcr.io replaced by a second repository of the job's registry.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The event is part of the group: a rehearsal never displaces a pending release.
+  group: release-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  rehearse:
+    if: github.event_name == 'workflow_dispatch'
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    services:
+      registry:
+        image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports: ["5000:5000"]
+    env:
+      STAGE: localhost:5000/nut-exporter
+      PUB: localhost:5000/nut-exporter-published
+      TAG: v0.0.0
+      REV: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Builder (pinned BuildKit, reaches the job's registry)
+        run: |
+          docker buildx create --use --name release --driver docker-container \
+            --driver-opt network=host --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - run: sh scripts/release.sh check
+      - name: Registry state
+        id: state
+        # Assigned first: a failure of the script then stops the step (echo "$(...)" would hide it).
+        run: |
+          mode=$(sh scripts/release.sh state)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - if: steps.state.outputs.mode == 'new'
+        run: sh scripts/release.sh build
+      - name: arm64 emulation for the smoke test (pinned binfmt; not tracked by Dependabot)
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm64
+      - run: sh scripts/release.sh verify
+      - run: sh scripts/release.sh publish
+      - run: sh scripts/release.sh notes
+      - name: Rerun the state check (resume path)
+        run: |
+          mode=$(sh scripts/release.sh state)
+          test "$mode" = resume
+
+  publish:
+    if: github.event_name == 'push'
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # GitHub release
+      packages: write   # ghcr.io
+    services:
+      registry:         # staging: the image is built and tested here before ghcr.io
+        image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports: ["5000:5000"]
+    env:
+      PUBLISH: true
+      STAGE: localhost:5000/nut-exporter
+      PUB: ghcr.io/disaster/nut-exporter   # lower case: registries reject the owner's capitals
+      TAG: ${{ github.ref_name }}
+      REV: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Builder (pinned BuildKit, reaches the staging registry)
+        # BuildKit writes the image and its provenance: pinned, like the SBOM generator
+        # (scripts/release.sh); not tracked by Dependabot, bump both by hand.
+        run: |
+          docker buildx create --use --name release --driver docker-container \
+            --driver-opt network=host --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag, main, changelog, no release yet
+        run: sh scripts/release.sh check
+      - name: Registry state
+        id: state
+        run: |
+          mode=$(sh scripts/release.sh state)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Build (amd64, arm64) into the staging registry
+        if: steps.state.outputs.mode == 'new'
+        run: sh scripts/release.sh build
+      - name: arm64 emulation for the smoke test (pinned binfmt; not tracked by Dependabot)
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm64
+      - name: Smoke test (amd64, arm64), binaries and SHA256SUMS from that digest
+        run: sh scripts/release.sh verify
+      - name: Copy the tested digest to ghcr.io and tag it
+        run: |
+          sh scripts/release.sh tagged
+          sh scripts/release.sh publish
+      - name: Release notes
+        run: sh scripts/release.sh notes
+      - name: GitHub release
+        run: |
+          sh scripts/release.sh tagged
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file dist/notes.md \
+            dist/nut-exporter-"$TAG"-linux-amd64 dist/nut-exporter-"$TAG"-linux-arm64 \
+            dist/nut-exporter-"$TAG"-licenses.tar.gz dist/SHA256SUMS
