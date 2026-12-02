@@ -1,6 +1,6 @@
 module github.com/DisasteR/nut-exporter/scripts/compare/scrapecheck
 
-go 1.27.3
+go 1.27.4
 
 require github.com/prometheus/prometheus v0.316.0
 
