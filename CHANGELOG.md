@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may change metric
 names or configuration.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-02
 
 ### Added
 
