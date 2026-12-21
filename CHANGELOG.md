@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may change metric
 names or configuration.
 
+## [Unreleased]
+
+### Security
+
+- Build with Go 1.27.5 (`go.mod`, the build image and `scripts/compare/scrapecheck`), which fixes
+  GO-2026-7052 (`net/http`, CPU use when a reverse proxy forwards many trailers) and GO-2026-7038
+  (`encoding/json`, memory use when decoding). `govulncheck` reports both as reachable: the first
+  through the HTTP server, the second through the JSON encoder of `/inventory` and the comparison
+  bench tools. The exporter serves plain HTTP (no HTTP/2 negotiated), uses no reverse proxy and
+  decodes no JSON. Released images up to v0.4.0 are built with Go 1.27.4.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
@@ -78,6 +89,8 @@ First release.
 - Validated against the NUT device dump library (725 dumps) and upsd 2.7.4; not yet run in
   production.
 
+[Unreleased]: https://github.com/DisasteR/nut-exporter/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/DisasteR/nut-exporter/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DisasteR/nut-exporter/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DisasteR/nut-exporter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DisasteR/nut-exporter/releases/tag/v0.1.0
